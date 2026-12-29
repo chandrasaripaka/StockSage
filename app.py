@@ -190,7 +190,7 @@ with tab1:
                 st.metric("Market Cap", format_large_number(info.get('marketCap', 0)))
             if 'volume' in info and 'averageVolume' in info:
                 vol_pct = ((info.get('volume', 0) / info.get('averageVolume', 1)) - 1) * 100
-                st.metric("Volume", format_large_number(info.get('volume', 0)), 
+                st.metric("Volume", format_large_number(info.get('volume', 0)).lstrip('$'), 
                          f"{format_percentage(vol_pct)} vs avg")
         
         # Price chart section

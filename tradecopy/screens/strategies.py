@@ -4,8 +4,10 @@ import streamlit as st
 import trading_strategies as library
 
 from .. import backtest, market
+from .. import pairs as fx
 from ..nav import tabs
 from ..theme import DOWN, UP, bar_labels, label_axis, line_chart, panel, pct, show, stat, strip, style, tone
+from . import guide, pairs
 
 ABOUT = {
     "Moving average crossover": "Buys when the fast average rises above the slow one, and sells when it falls below.",
@@ -39,6 +41,18 @@ def build(name, symbol):
 
 
 def render():
+    view = tabs("Market", ["Stocks", "Forex", "Crypto pairs", "Scalping guide"], "strat_market")
+    if view == "Forex":
+        pairs.render(fx.FOREX, "fx")
+    elif view == "Crypto pairs":
+        pairs.render(fx.CRYPTO, "cr")
+    elif view == "Scalping guide":
+        guide.render()
+    else:
+        stocks()
+
+
+def stocks():
     left, right = st.columns([1, 3])
     with left, panel("setup"):
         st.markdown("### Backtest a strategy")

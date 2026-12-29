@@ -16,6 +16,7 @@ logger = logging.getLogger('quotes')
 QUOTE_URL = "https://query1.finance.yahoo.com/v7/finance/quote"
 QUOTE_TTL = 60          # seconds a price is reused
 FAILURE_TTL = 15        # seconds before retrying a failed or unknown symbol
+STALE_TTL = 600         # seconds an older price may stand in when Yahoo is failing
 PROFILE_TTL = 24 * 3600  # sector, industry and beta rarely change
 REQUEST_TIMEOUT = 10
 
@@ -29,7 +30,7 @@ FIELD_ALIASES = {
 }
 
 _lock = threading.Lock()
-_quotes = {}    # symbol -> (expires_at, quote dict or None)
+_quotes = {}    # symbol -> (expires_at, quote dict or None, fetched_at)
 _profiles = {}  # symbol -> (expires_at, info dict)
 
 
@@ -61,15 +62,23 @@ def fetch_quotes(symbols):
         now = time.monotonic()
         missing = [s for s in wanted if s not in _quotes or _quotes[s][0] <= now]
         if missing:
-            try:
-                fetched = _fetch(missing)
-            except Exception as e:
-                logger.warning(f"Quote request failed for {missing}: {e}")
-                fetched = {}
+            fetched = None
+            for attempt in (1, 2):  # Yahoo sometimes drops a session; the second try gets a new one
+                try:
+                    fetched = _fetch(missing)
+                    break
+                except Exception as e:
+                    logger.warning(f"Quote request failed for {missing} (attempt {attempt}): {e}")
             now = time.monotonic()
             for s in missing:
-                quote = fetched.get(s)
-                _quotes[s] = (now + (QUOTE_TTL if quote else FAILURE_TTL), quote)
+                if fetched is None:
+                    _, quote, fetched_at = _quotes.get(s, (0, None, 0))
+                    if quote and now - fetched_at > STALE_TTL:
+                        quote = None
+                    _quotes[s] = (now + FAILURE_TTL, quote, fetched_at)
+                else:
+                    quote = fetched.get(s)
+                    _quotes[s] = (now + (QUOTE_TTL if quote else FAILURE_TTL), quote, now)
         return {s: dict(_quotes[s][1]) for s in wanted if _quotes[s][1]}
 
 

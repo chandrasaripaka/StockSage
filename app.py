@@ -51,30 +51,25 @@ st.markdown("An interactive tool for analyzing stock market data and financial m
 with st.sidebar:
     st.header("Stock Selection")
     
-    # Default popular stocks
-    popular_stocks = {
-        "Apple": "AAPL",
-        "Microsoft": "MSFT", 
-        "Amazon": "AMZN",
-        "Tesla": "TSLA",
-        "Google": "GOOGL",
-        "Meta": "META",
-        "NVIDIA": "NVDA",
-        "Netflix": "NFLX"
-    }
+    # S&P 500 companies: the most popular first, then the rest A to Z
+    popular = ["AAPL", "MSFT", "AMZN", "TSLA", "GOOGL", "META", "NVDA", "NFLX"]
+    sp500 = pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sp500.csv"),
+                        index_col="symbol", keep_default_na=False)["name"]
+    stock_options = popular + [s for s in sp500.index if s not in popular]
     
     # Stock search/selection options
     search_or_select = st.radio(
         "Choose a stock",
-        ["Select from popular stocks", "Search by symbol"]
+        ["Select from S&P 500", "Search by symbol"]
     )
     
-    if search_or_select == "Select from popular stocks":
-        selected_stock_name = st.selectbox(
+    if search_or_select == "Select from S&P 500":
+        stock_symbol = st.selectbox(
             "Select a company",
-            list(popular_stocks.keys())
+            stock_options,
+            format_func=lambda s: f"{sp500[s]} · {s}",
+            help="Type a name or symbol to search"
         )
-        stock_symbol = popular_stocks[selected_stock_name]
         
     else:
         stock_symbol = st.text_input(

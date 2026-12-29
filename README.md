@@ -130,6 +130,8 @@ If you want to develop or extend the application without Docker:
    streamlit run app.py
    ```
 
+   Stock analysis opens at `/` and TradeCopy (paper trading) at `/tradecopy`, both on the same port.
+
 ## Deployment Environments
 
 ### Local Development

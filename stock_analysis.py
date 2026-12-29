@@ -23,7 +23,7 @@ def get_stock_data(symbol, start_date, end_date):
             end_date = end_date.strftime('%Y-%m-%d')
             
         # Fetch data from Yahoo Finance
-        data = yf.download(symbol, start=start_date, end=end_date)
+        data = yf.download(symbol, start=start_date, end=end_date, multi_level_index=False)
         
         return data
     except Exception as e:
@@ -47,7 +47,8 @@ def get_financial_metrics(ticker):
         metrics = {
             'PE Ratio': f"{info.get('trailingPE', 0):.2f}" if info.get('trailingPE') else 'N/A',
             'EPS': f"${info.get('trailingEps', 0):.2f}" if info.get('trailingEps') else 'N/A',
-            'Dividend Yield': f"{info.get('dividendYield', 0) * 100:.2f}%" if info.get('dividendYield') else 'N/A',
+            # Yahoo already returns dividendYield as a percentage (0.31 means 0.31%)
+            'Dividend Yield': f"{info.get('dividendYield', 0):.2f}%" if info.get('dividendYield') else 'N/A',
             'Forward P/E': f"{info.get('forwardPE', 0):.2f}" if info.get('forwardPE') else 'N/A',
             '52 Week High': f"${info.get('fiftyTwoWeekHigh', 0):.2f}" if info.get('fiftyTwoWeekHigh') else 'N/A',
             '52 Week Low': f"${info.get('fiftyTwoWeekLow', 0):.2f}" if info.get('fiftyTwoWeekLow') else 'N/A',
@@ -166,13 +167,30 @@ def get_news(ticker, limit=5):
     limit (int): Maximum number of news items to return
     
     Returns:
-    list: List of news article dictionaries
+    list: News articles with title, link, source, publishedDate and optional summary
     """
     try:
-        news_items = ticker.news
-        
+        articles = []
+        for item in (ticker.news or []):
+            # Current yfinance nests the article under 'content'
+            content = item.get('content') or item
+            url = content.get('canonicalUrl') or content.get('clickThroughUrl') or {}
+            link = url.get('url') or content.get('link')
+            if not content.get('title') or not link:
+                continue
+            
+            article = {
+                'title': content['title'],
+                'link': link,
+                'source': (content.get('provider') or {}).get('displayName') or 'Unknown',
+                'publishedDate': (content.get('pubDate') or 'Unknown date').replace('T', ' ').replace('Z', ' UTC'),
+            }
+            if content.get('summary'):
+                article['summary'] = content['summary']
+            articles.append(article)
+            
         # Return up to 'limit' news items
-        return news_items[:limit] if news_items else []
+        return articles[:limit]
     except Exception as e:
         print(f"Error fetching news: {e}")
         return []

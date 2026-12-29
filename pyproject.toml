@@ -14,5 +14,5 @@ dependencies = [
     "streamlit>=1.44.1",
     "tigeropen>=3.3.5",
     "trafilatura>=2.0.0",
-    "yfinance>=0.2.55",
+    "yfinance>=1.2.0",
 ]

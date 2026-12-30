@@ -36,8 +36,9 @@ ENV/
 # Logs
 *.log
 
-# Tiger Brokers private key
+# Tiger Brokers credentials
 tiger_private_key.pem
+tiger.properties
 
 # Docker
 .docker/

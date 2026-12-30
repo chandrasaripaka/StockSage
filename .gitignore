@@ -38,6 +38,7 @@ ENV/
 
 # Tiger Brokers private key
 tiger_private_key.pem
+tiger.properties
 
 # Docker
 .docker/

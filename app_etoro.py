@@ -33,6 +33,7 @@ except ImportError:
     has_trading_bot = False
 from risk_management import RiskManager
 from intraday_analysis import IntradayAnalysis
+from quotes import fetch_quote, fetch_quotes, fetch_quote_with_profile
 
 # Initialize global trading bot
 trading_bot = None
@@ -194,6 +195,10 @@ st.markdown("""
     
     .stTabs [aria-selected="true"] {
         background-color: var(--accent-color);
+    }
+    
+    .stTabs [aria-selected="true"] p {
+        color: white;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -607,10 +612,11 @@ def calculate_portfolio_performance():
     current_value = 0
     
     try:
+        fetch_quotes(st.session_state.portfolio)  # load all prices in one request
         for symbol, position in st.session_state.portfolio.items():
             # Get current price
-            ticker = yf.Ticker(symbol)
-            current_price = ticker.info.get('regularMarketPrice', position['price'])
+            info = fetch_quote(symbol)
+            current_price = info.get('regularMarketPrice', position['price'])
             
             # Calculate values
             investment = position['quantity'] * position['price']
@@ -760,11 +766,12 @@ with tabs[0]:
                     # Portfolio composition
                     st.markdown("#### Current Portfolio")
                     portfolio_cols = st.columns(len(trader['portfolio']))
+                    fetch_quotes(trader['portfolio'])  # load all prices in one request
                     for i, stock in enumerate(trader['portfolio']):
                         try:
-                            ticker = yf.Ticker(stock)
-                            current_price = ticker.info.get('regularMarketPrice', 0)
-                            previous_close = ticker.info.get('previousClose', current_price)
+                            info = fetch_quote(stock)
+                            current_price = info.get('regularMarketPrice', 0)
+                            previous_close = info.get('previousClose', current_price)
                             change_pct = ((current_price - previous_close) / previous_close) * 100
                             portfolio_cols[i].metric(
                                 stock, 
@@ -837,12 +844,12 @@ with tabs[1]:
         # Create stocks grid
         stocks_cols = st.columns(3)
         
+        fetch_quotes(stock_symbols)  # load all prices in one request
         for i, symbol in enumerate(stock_symbols):
             with stocks_cols[i % 3]:
                 try:
                     # Get stock data
-                    ticker = yf.Ticker(symbol)
-                    info = ticker.info
+                    info = fetch_quote(symbol)
                     
                     current_price = info.get('regularMarketPrice', 0)
                     prev_close = info.get('previousClose', current_price)
@@ -959,12 +966,12 @@ with tabs[1]:
         # Create crypto grid
         crypto_cols = st.columns(3)
         
+        fetch_quotes(crypto_symbols)  # load all prices in one request
         for i, symbol in enumerate(crypto_symbols):
             with crypto_cols[i % 3]:
                 try:
                     # Get crypto data
-                    ticker = yf.Ticker(symbol)
-                    info = ticker.info
+                    info = fetch_quote(symbol)
                     
                     current_price = info.get('regularMarketPrice', 0)
                     prev_close = info.get('previousClose', current_price)
@@ -1014,12 +1021,12 @@ with tabs[1]:
             # Create watchlist grid
             watchlist_cols = st.columns(3)
             
+            fetch_quotes(st.session_state.watchlist)  # load all prices in one request
             for i, symbol in enumerate(st.session_state.watchlist):
                 with watchlist_cols[i % 3]:
                     try:
                         # Get stock data
-                        ticker = yf.Ticker(symbol)
-                        info = ticker.info
+                        info = fetch_quote(symbol)
                         
                         current_price = info.get('regularMarketPrice', 0)
                         prev_close = info.get('previousClose', current_price)
@@ -1164,8 +1171,7 @@ with tabs[2]:
             for symbol, position in st.session_state.portfolio.items():
                 try:
                     # Get current price
-                    ticker = yf.Ticker(symbol)
-                    info = ticker.info
+                    info = fetch_quote_with_profile(symbol)
                     
                     current_price = info.get('regularMarketPrice', position['price'])
                     company_name = info.get('shortName', symbol)
@@ -1244,8 +1250,7 @@ with tabs[2]:
                                     
                                     # Get current price
                                     try:
-                                        ticker = yf.Ticker(symbol)
-                                        info = ticker.info
+                                        info = fetch_quote(symbol)
                                         current_price = info.get('regularMarketPrice', 0)
                                     except:
                                         current_price = st.session_state.portfolio[symbol]['price']
@@ -1319,8 +1324,7 @@ with tabs[2]:
             for symbol, position in st.session_state.portfolio.items():
                 try:
                     # Get current price
-                    ticker = yf.Ticker(symbol)
-                    info = ticker.info
+                    info = fetch_quote_with_profile(symbol)
                     
                     current_price = info.get('regularMarketPrice', position['price'])
                     company_name = info.get('shortName', symbol)
@@ -2685,8 +2689,7 @@ with tabs[3]:
             
             if get_quote or symbol:
                 try:
-                    ticker = yf.Ticker(symbol)
-                    info = ticker.info
+                    info = fetch_quote(symbol)
                     
                     current_price = info.get('regularMarketPrice', 0)
                     prev_close = info.get('previousClose', current_price)
@@ -2746,8 +2749,8 @@ with tabs[3]:
                 
                 price = 0
                 try:
-                    ticker = yf.Ticker(symbol)
-                    price = ticker.info.get('regularMarketPrice', 0)
+                    info = fetch_quote(symbol)
+                    price = info.get('regularMarketPrice', 0)
                 except:
                     pass
                     
@@ -2985,7 +2988,8 @@ with tabs[3]:
                     scalp_symbol, 
                     start=start_date,
                     end=end_date,
-                    interval=scalp_timeframe
+                    interval=scalp_timeframe,
+                    multi_level_index=False
                 )
                 
                 if data.empty:
@@ -3154,7 +3158,8 @@ with tabs[3]:
                     vb_symbol, 
                     start=start_date,
                     end=end_date,
-                    interval=vb_timeframe
+                    interval=vb_timeframe,
+                    multi_level_index=False
                 )
                 
                 if data.empty:
@@ -3730,11 +3735,11 @@ with tabs[4]:
                 ]
                 
                 movers_data = []
+                quotes = fetch_quotes(popular_stocks)
                 for symbol in popular_stocks:
-                    ticker = yf.Ticker(symbol)
-                    info = ticker.info
+                    info = quotes.get(symbol)
                     
-                    # Skip if the info is None
+                    # Skip symbols Yahoo has no quote for
                     if info is None:
                         continue
                         
@@ -4074,10 +4079,10 @@ with tabs[4]:
         if st.session_state.watchlist:
             # Create a grid layout for watchlist items
             watchlist_items = []
+            fetch_quotes(st.session_state.watchlist)  # load all prices in one request
             for i, symbol in enumerate(st.session_state.watchlist):
                 try:
-                    ticker = yf.Ticker(symbol)
-                    info = ticker.info
+                    info = fetch_quote(symbol)
                     current_price = info.get('regularMarketPrice', 0)
                     prev_close = info.get('previousClose', current_price)
                     change = current_price - prev_close
@@ -5630,8 +5635,8 @@ with tabs[4]:
             
             # Get current price for the symbol
             try:
-                ticker = yf.Ticker(pos_symbol)
-                current_price = ticker.info.get('regularMarketPrice', 0)
+                info = fetch_quote(pos_symbol)
+                current_price = info.get('regularMarketPrice', 0)
                 
                 st.metric("Current Price", f"${current_price:.2f}")
             except:
